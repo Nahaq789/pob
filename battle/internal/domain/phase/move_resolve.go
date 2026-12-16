@@ -20,21 +20,11 @@ func (d *MoveResolvePhaseHandler) Handle(ctx MoveResolveContext) Result {
 	attacker := actor.Active()
 	defender := ctx.Battle.Opponent(actor).Active()
 
-	var attack, def int
-	switch ctx.Category {
-	case move.DamageClassPhysical:
-		attack = attacker.AttackStat()
-		def = defender.DefenseStat()
-	default:
-		attack = attacker.SpAttackStat()
-		def = defender.SpDefenseStat()
-	}
-
-	random := 85 + rand.IntN(16)
-
 	// 混乱時の処理
+	// 自傷は物理扱いで「自分の攻撃 vs 自分の防御」。急所判定はなく、ランク補正はそのまま乗る。
 	if ctx.TargetSelf {
-		input := damage.NewDamageInput(damage.NewPower(ctx.Power), attack, def, random)
+		random := 85 + rand.IntN(16)
+		input := damage.NewDamageInput(damage.NewPower(ctx.Power), attacker.AttackStat(), attacker.DefenseStat(), random)
 		dmg := input.CalcDamage()
 		attacker.TakeDamage(dmg)
 
@@ -62,7 +52,7 @@ func (d *MoveResolvePhaseHandler) Handle(ctx MoveResolveContext) Result {
 			if f, ok := moveHandler.(FixedDamager); ok {
 				dmg = f.FixedDamage(ctx)
 			} else {
-				dmg = d.calcDamage(&ctx, attacker, defender, attack, def, moveHandler)
+				dmg = d.calcDamage(&ctx, attacker, defender, moveHandler)
 			}
 			defender.TakeDamage(dmg)
 
@@ -94,7 +84,8 @@ func (d *MoveResolvePhaseHandler) Handle(ctx MoveResolveContext) Result {
 // calcDamage は各ハンドラーの補正値を Merge し、ダメージ計算式で 1 発分のダメージを返す。
 // 能力値の補正（StatMod）は攻撃・防御の実数値に適用してから計算式に渡す。
 // ctx.IsCrit は後続の被弾時ハンドラーも参照するため、ポインタで受け取り更新する。
-func (d *MoveResolvePhaseHandler) calcDamage(ctx *MoveResolveContext, attacker, defender *pokemon.Pokemon, attack, def int, moveHandler MoveHandler) int {
+// 攻撃・防御の実数値は急所の確定後に決める（急所時はランクの一部を無視するため）。
+func (d *MoveResolvePhaseHandler) calcDamage(ctx *MoveResolveContext, attacker, defender *pokemon.Pokemon, moveHandler MoveHandler) int {
 	random := 85 + rand.IntN(16)
 
 	var mod damage.DamageMod
@@ -151,7 +142,23 @@ func (d *MoveResolvePhaseHandler) calcDamage(ctx *MoveResolveContext, attacker, 
 		mod = damage.Merge(mod, moveHandler.Mod(*ctx))
 	}
 
+	attack, def := battleStats(attacker, defender, ctx.Category, ctx.IsCrit)
 	attack, def = statMod.Apply(attack, def)
 	input := damage.NewDamageInput(damage.NewPower(ctx.Power), attack, def, random, mod.ToOptions()...)
 	return input.CalcDamage()
+}
+
+// battleStats は技の分類に応じた攻撃側の攻撃（特攻）と防御側の防御（特防）を返す。
+// 急所時は攻撃側の下がったランク・防御側の上がったランクを無視する。
+func battleStats(attacker, defender *pokemon.Pokemon, category move.DamageClass, isCrit bool) (attack, def int) {
+	switch {
+	case category == move.DamageClassPhysical && isCrit:
+		return attacker.CritAttackStat(), defender.CritDefenseStat()
+	case category == move.DamageClassPhysical:
+		return attacker.AttackStat(), defender.DefenseStat()
+	case isCrit:
+		return attacker.CritSpAttackStat(), defender.CritSpDefenseStat()
+	default:
+		return attacker.SpAttackStat(), defender.SpDefenseStat()
+	}
 }
