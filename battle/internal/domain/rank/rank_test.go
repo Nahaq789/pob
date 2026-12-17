@@ -147,9 +147,9 @@ func TestRankAccuracyRank(t *testing.T) {
 			wantValue: [2]int{3, 3},
 		},
 		{
-			name:            "命中+2, 回避±0: stage=2",
-			selfAccStage:    2,
-			wantValue:       [2]int{5, 3},
+			name:         "命中+2, 回避±0: stage=2",
+			selfAccStage: 2,
+			wantValue:    [2]int{5, 3},
 		},
 		{
 			name:            "命中±0, 回避+3: stage=-3",
@@ -157,20 +157,20 @@ func TestRankAccuracyRank(t *testing.T) {
 			wantValue:       [2]int{3, 6},
 		},
 		{
-			name:            "命中+2, 回避+1: stage=1",
-			selfAccStage:    2, opponentEvStage: 1,
+			name:         "命中+2, 回避+1: stage=1",
+			selfAccStage: 2, opponentEvStage: 1,
 			wantValue: [2]int{4, 3},
 		},
 		{
 			// selfAcc=6, opponentEv=-3 → h-e=9 → clamp 6
-			name:            "上限クランプ",
-			selfAccStage:    6, opponentEvStage: -3,
+			name:         "上限クランプ",
+			selfAccStage: 6, opponentEvStage: -3,
 			wantValue: [2]int{9, 3},
 		},
 		{
 			// selfAcc=-3, opponentEv=6 → h-e=-9 → clamp -6
-			name:            "下限クランプ",
-			selfAccStage:    -3, opponentEvStage: 6,
+			name:         "下限クランプ",
+			selfAccStage: -3, opponentEvStage: 6,
 			wantValue: [2]int{3, 9},
 		},
 	}
@@ -189,4 +189,91 @@ func TestRankAccuracyRank(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRank_Change(t *testing.T) {
+	tests := []struct {
+		name      string
+		initial   int
+		stage     int
+		wantStage int
+		wantDelta int
+		wantMsg   string
+	}{
+		{"0から+2: stage=2", 0, 2, 2, 2, "が ぐーんとあがった"},
+		{"0から-2: stage=-2", 0, -2, -2, -2, "が がくっとさがった"},
+		// stage=5 + 2 → 7 → clamp 6, delta=1
+		{"上限クランプ: delta=1", 5, 2, 6, 1, "が あがった"},
+		{"上限で上昇: delta=0", 6, 1, 6, 0, ""},
+		// stage=-5 - 2 → -7 → clamp -6, delta=-1
+		{"下限クランプ: delta=-1", -5, -2, -6, -1, "が さがった"},
+		{"下限で下降: delta=0", -6, -1, -6, 0, ""},
+		{"stage=0: 変化なし", 0, 0, 0, 0, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := NewRank()
+			r.attack = BasicRank{stage: tt.initial, value: basicRankMap[tt.initial]}
+
+			got, delta, msg, err := r.Change(KindAttack, tt.stage)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got.Attack().Stage() != tt.wantStage {
+				t.Errorf("stage: got %d, want %d", got.Attack().Stage(), tt.wantStage)
+			}
+			if delta != tt.wantDelta {
+				t.Errorf("delta: got %d, want %d", delta, tt.wantDelta)
+			}
+			if msg != tt.wantMsg {
+				t.Errorf("message: got %q, want %q", msg, tt.wantMsg)
+			}
+		})
+	}
+
+	t.Run("各 Kind: 対応するランクだけが変化する", func(t *testing.T) {
+		kinds := []struct {
+			kind Kind
+			get  func(Rank) BasicRank
+		}{
+			{KindAttack, Rank.Attack},
+			{KindDefence, Rank.Defence},
+			{KindSpAttack, Rank.SpAttack},
+			{KindSpDefence, Rank.SpDefence},
+			{KindSpeed, Rank.Speed},
+			{KindAccuracy, Rank.Accuracy},
+			{KindEvasion, Rank.Evasion},
+		}
+		for _, target := range kinds {
+			got, _, _, err := NewRank().Change(target.kind, 1)
+			if err != nil {
+				t.Fatalf("kind=%d: unexpected error: %v", target.kind, err)
+			}
+			for _, other := range kinds {
+				want := 0
+				if other.kind == target.kind {
+					want = 1
+				}
+				if s := other.get(got).Stage(); s != want {
+					t.Errorf("Change(kind=%d): kind=%d の stage: got %d, want %d", target.kind, other.kind, s, want)
+				}
+			}
+		}
+	})
+
+	t.Run("元の Rank: 変化しない", func(t *testing.T) {
+		r := NewRank()
+		if _, _, _, err := r.Change(KindAttack, 2); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if r.Attack().Stage() != 0 {
+			t.Errorf("expected original stage 0, got %d", r.Attack().Stage())
+		}
+	})
+
+	t.Run("未定義の Kind: エラー", func(t *testing.T) {
+		if _, _, _, err := NewRank().Change(Kind(99), 1); err == nil {
+			t.Error("expected error, got nil")
+		}
+	})
 }

@@ -47,15 +47,16 @@ func (r BasicRank) get(n int) (float64, error) {
 //	r, msg, _ := r.Up(2)              // → stage=2, msg="が ぐーんとあがった"
 //	r, msg, _ = r.Up(rank.MaxStage)   // → stage=6, msg="が さいだいまであがった"
 func (r BasicRank) Up(stage int) (BasicRank, string, error) {
+	ns := abs(stage)
 	// 「はらだいこ」や「いかりのつぼ」のような
 	// 現在の状態に関わらず能力値を最大まであげる場合の処理
-	if stage == BasicMaxStage {
+	if ns == BasicMaxStage {
 		// 取得できないケースはありえないので、エラーチェックなし
 		f, _ := r.get(BasicMaxStage)
 		return BasicRank{stage: 6, value: f}, message(BasicMaxStage), nil
 	}
 
-	var n = r.stage + stage
+	var n = r.stage + ns
 	if n > 6 {
 		n = 6
 	}
@@ -79,7 +80,8 @@ func (r BasicRank) Up(stage int) (BasicRank, string, error) {
 //	r, msg, _ := r.Down(1)       // → stage=-1, msg="が さがった"
 //	r, msg, _ = r.Down(3)        // → stage=-4, msg="が がくーんとさがった"
 func (r BasicRank) Down(stage int) (BasicRank, string, error) {
-	var n = r.stage - stage
+	ns := abs(stage)
+	var n = r.stage - ns
 	if n < -6 {
 		n = -6
 	}
@@ -120,4 +122,11 @@ func message(delta int) string {
 	default:
 		return ""
 	}
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }

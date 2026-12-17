@@ -1,6 +1,9 @@
 package rank
 
-import "math/rand/v2"
+import (
+	"fmt"
+	"math/rand/v2"
+)
 
 type Rank struct {
 	attack, defence, spAttack, spDefence, speed, accuracy, evasion BasicRank
@@ -47,4 +50,49 @@ func (r Rank) RollCritical(moveCriticalStage int) (bool, error) {
 	}
 	threshold := int(c.value * 10000)
 	return rand.IntN(10000) < threshold, nil
+}
+
+func (r *Rank) basic(k Kind) (*BasicRank, error) {
+	switch k {
+	case KindAttack:
+		return &r.attack, nil
+	case KindDefence:
+		return &r.defence, nil
+	case KindSpAttack:
+		return &r.spAttack, nil
+	case KindSpDefence:
+		return &r.spDefence, nil
+	case KindSpeed:
+		return &r.speed, nil
+	case KindAccuracy:
+		return &r.accuracy, nil
+	case KindEvasion:
+		return &r.evasion, nil
+	default:
+		return nil, fmt.Errorf("unexpected rank kind: %d", k)
+	}
+}
+
+func (r Rank) Change(k Kind, stage int) (Rank, int, string, error) {
+	b, err := r.basic(k)
+	if err != nil {
+		return r, 0, "", err
+	}
+	var basic BasicRank
+	var msg string
+	before := b.Stage()
+	if stage > 0 {
+		basic, msg, err = b.Up(stage)
+		if err != nil {
+			return r, 0, msg, err
+		}
+	} else {
+		basic, msg, err = b.Down(stage)
+		if err != nil {
+			return r, 0, msg, err
+		}
+	}
+	*b = basic
+	after := b.Stage()
+	return r, (after - before), msg, nil
 }

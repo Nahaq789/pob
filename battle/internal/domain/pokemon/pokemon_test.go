@@ -123,3 +123,98 @@ func TestPokemon_HasType(t *testing.T) {
 		})
 	}
 }
+
+func newRankTestPokemon() *pokemon.Pokemon {
+	a := ability.NewAbility(0, "")
+	return pokemon.NewPokemon(
+		1, "テスト", 0, "",
+		[2]ptype.Type{ptype.Normal, ptype.Normal},
+		pokemon.BaseStats{},
+		pokemon.RealStats{Attack: 100, Defense: 100, SpAttack: 100, SpDefense: 100, Speed: 100},
+		nature.Nature{},
+		&a,
+		[4]*move.Move{},
+		hp.NewHP(100),
+		rank.NewRank(),
+		status.NewStatus(),
+		nil, nil,
+		false,
+	)
+}
+
+func TestPokemon_ChangeRank(t *testing.T) {
+	t.Run("-2: AttackStat に反映される", func(t *testing.T) {
+		p := newRankTestPokemon()
+		if _, err := p.ChangeRank(rank.KindAttack, -2); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got := p.AttackStat(); got != 50 {
+			t.Errorf("expected 50, got %d", got)
+		}
+	})
+
+	t.Run("-2: RankChange に Kind・Delta・Message が入る", func(t *testing.T) {
+		p := newRankTestPokemon()
+		got, err := p.ChangeRank(rank.KindAttack, -2)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		want := pokemon.RankChange{Kind: rank.KindAttack, Delta: -2, Message: "が がくっとさがった"}
+		if got != want {
+			t.Errorf("expected %+v, got %+v", want, got)
+		}
+	})
+
+	t.Run("連続で変化: 累積される", func(t *testing.T) {
+		p := newRankTestPokemon()
+		for range 2 {
+			if _, err := p.ChangeRank(rank.KindDefence, 1); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		}
+		if got := p.DefenseStat(); got != 200 {
+			t.Errorf("expected 200, got %d", got)
+		}
+	})
+
+	t.Run("未定義の Kind: エラー", func(t *testing.T) {
+		p := newRankTestPokemon()
+		if _, err := p.ChangeRank(rank.Kind(99), 1); err == nil {
+			t.Error("expected error, got nil")
+		}
+	})
+}
+
+func TestPokemon_CritStat(t *testing.T) {
+	tests := []struct {
+		name  string
+		kind  rank.Kind
+		stage int
+		stat  func(*pokemon.Pokemon) int
+		want  int
+	}{
+		{"CritAttackStat 下降: ランク無視", rank.KindAttack, -2, (*pokemon.Pokemon).CritAttackStat, 100},
+		{"CritAttackStat 変化なし: 実数値", rank.KindAttack, 0, (*pokemon.Pokemon).CritAttackStat, 100},
+		{"CritAttackStat 上昇: ランク反映", rank.KindAttack, 2, (*pokemon.Pokemon).CritAttackStat, 200},
+		{"CritSpAttackStat 下降: ランク無視", rank.KindSpAttack, -2, (*pokemon.Pokemon).CritSpAttackStat, 100},
+		{"CritSpAttackStat 変化なし: 実数値", rank.KindSpAttack, 0, (*pokemon.Pokemon).CritSpAttackStat, 100},
+		{"CritSpAttackStat 上昇: ランク反映", rank.KindSpAttack, 2, (*pokemon.Pokemon).CritSpAttackStat, 200},
+		{"CritDefenseStat 下降: ランク反映", rank.KindDefence, -2, (*pokemon.Pokemon).CritDefenseStat, 50},
+		{"CritDefenseStat 変化なし: 実数値", rank.KindDefence, 0, (*pokemon.Pokemon).CritDefenseStat, 100},
+		{"CritDefenseStat 上昇: ランク無視", rank.KindDefence, 2, (*pokemon.Pokemon).CritDefenseStat, 100},
+		{"CritSpDefenseStat 下降: ランク反映", rank.KindSpDefence, -2, (*pokemon.Pokemon).CritSpDefenseStat, 50},
+		{"CritSpDefenseStat 変化なし: 実数値", rank.KindSpDefence, 0, (*pokemon.Pokemon).CritSpDefenseStat, 100},
+		{"CritSpDefenseStat 上昇: ランク無視", rank.KindSpDefence, 2, (*pokemon.Pokemon).CritSpDefenseStat, 100},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newRankTestPokemon()
+			if _, err := p.ChangeRank(tt.kind, tt.stage); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got := tt.stat(p); got != tt.want {
+				t.Errorf("expected %d, got %d", tt.want, got)
+			}
+		})
+	}
+}

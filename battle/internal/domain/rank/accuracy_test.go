@@ -25,12 +25,12 @@ func TestNewAccuracyRank(t *testing.T) {
 		{
 			// h-e=9 → clamp 6
 			name: "上限クランプ",
-			h: 6, e: -3, wantStage: 6, wantValue: [2]int{9, 3},
+			h:    6, e: -3, wantStage: 6, wantValue: [2]int{9, 3},
 		},
 		{
 			// h-e=-9 → clamp -6
 			name: "下限クランプ",
-			h: -3, e: 6, wantStage: -6, wantValue: [2]int{3, 9},
+			h:    -3, e: 6, wantStage: -6, wantValue: [2]int{3, 9},
 		},
 	}
 

@@ -24,6 +24,12 @@ type RealStats struct {
 	HP, Attack, Defense, SpAttack, SpDefense, Speed int
 }
 
+type RankChange struct {
+	Kind    rank.Kind
+	Delta   int
+	Message string
+}
+
 // Pokemon はバトル中の1体のポケモンを表す集約。
 // フィールドが多いため、値のコピーを避けるためポインタレシーバーで統一する。
 type Pokemon struct {
@@ -152,9 +158,8 @@ func (p *Pokemon) MoveById(moveId int) (*move.Move, error) {
 }
 
 // func (p *Pokemon) CurrentHP() vo.Count { return p.currentHP }
-//
-// func (p *Pokemon) Rank() rank.Rank { return p.rank }
-//
+func (p *Pokemon) Rank() rank.Rank { return p.rank }
+
 // func (p *Pokemon) MainStatus() status.MainStatus { return p.mainStatus }
 //
 // func (p *Pokemon) OtherStatuses() []statusother.OtherStatus { return p.otherStatuses }
@@ -271,4 +276,13 @@ func (p *Pokemon) DecrementMainStatusCount() {
 // ptype.None は常に false を返す（タイプなしの技はタイプ一致にならず、単タイプの [1] とも一致させないため）。
 func (p *Pokemon) HasType(t ptype.Type) bool {
 	return t != ptype.None && (p.types[0] == t || p.types[1] == t)
+}
+
+func (p *Pokemon) ChangeRank(k rank.Kind, stage int) (RankChange, error) {
+	nr, delta, msg, err := p.rank.Change(k, stage)
+	if err != nil {
+		return RankChange{}, err
+	}
+	p.rank = nr
+	return RankChange{Kind: k, Delta: delta, Message: msg}, nil
 }
