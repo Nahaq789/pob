@@ -137,3 +137,85 @@ func TestPreMovePhaseHandler_Handle(t *testing.T) {
 		}
 	})
 }
+
+func TestRunSteps(t *testing.T) {
+	t.Run("全手順を通過: Stop=false", func(t *testing.T) {
+		var calls []string
+		r := phase.RunSteps(&phase.PreMoveContext{}, []phase.PreMoveStep{
+			&preMoveFakeStep{name: "a", calls: &calls},
+			&preMoveFakeStep{name: "b", calls: &calls},
+		})
+		if r.Stop {
+			t.Error("expected Stop=false")
+		}
+	})
+
+	t.Run("全手順を通過: メッセージが順に集まる", func(t *testing.T) {
+		var calls []string
+		r := phase.RunSteps(&phase.PreMoveContext{}, []phase.PreMoveStep{
+			&preMoveFakeStep{name: "a", calls: &calls, result: phase.StepResult{Messages: []string{"m1"}}},
+			&preMoveFakeStep{name: "b", calls: &calls, result: phase.StepResult{Messages: []string{"m2"}}},
+		})
+		if len(r.Messages) != 2 || r.Messages[0] != "m1" || r.Messages[1] != "m2" {
+			t.Errorf("expected [m1 m2], got %v", r.Messages)
+		}
+	})
+
+	t.Run("Stop: Stop=true で以降の手順は実行されない", func(t *testing.T) {
+		var calls []string
+		r := phase.RunSteps(&phase.PreMoveContext{}, []phase.PreMoveStep{
+			&preMoveFakeStep{name: "stop", calls: &calls, result: phase.StepResult{Messages: []string{"m1"}, Stop: true}},
+			&preMoveFakeStep{name: "after", calls: &calls},
+		})
+		if !r.Stop {
+			t.Error("expected Stop=true")
+		}
+		if len(calls) != 1 {
+			t.Errorf("expected [stop], got %v", calls)
+		}
+		if len(r.Messages) != 1 || r.Messages[0] != "m1" {
+			t.Errorf("expected [m1], got %v", r.Messages)
+		}
+	})
+
+	t.Run("Err: Err が返り以降の手順は実行されない", func(t *testing.T) {
+		var calls []string
+		wantErr := errors.New("boom")
+		r := phase.RunSteps(&phase.PreMoveContext{}, []phase.PreMoveStep{
+			&preMoveFakeStep{name: "err", calls: &calls, result: phase.StepResult{Err: wantErr}},
+			&preMoveFakeStep{name: "after", calls: &calls},
+		})
+		if !errors.Is(r.Err, wantErr) {
+			t.Errorf("expected %v, got %v", wantErr, r.Err)
+		}
+		if len(calls) != 1 {
+			t.Errorf("expected [err], got %v", calls)
+		}
+	})
+
+	t.Run("入れ子: 中の手順の Stop で外のループも止まる", func(t *testing.T) {
+		var calls []string
+		inner := &preMoveNestedStep{steps: []phase.PreMoveStep{
+			&preMoveFakeStep{name: "inner-stop", calls: &calls, result: phase.StepResult{Stop: true}},
+		}}
+		r := phase.RunSteps(&phase.PreMoveContext{}, []phase.PreMoveStep{
+			inner,
+			&preMoveFakeStep{name: "after", calls: &calls},
+		})
+		if !r.Stop {
+			t.Error("expected Stop=true")
+		}
+		if len(calls) != 1 || calls[0] != "inner-stop" {
+			t.Errorf("expected [inner-stop], got %v", calls)
+		}
+	})
+}
+
+// preMoveNestedStep は中に手順のリストを持つ手順（行動の失敗等）を模したテスト用の手順。
+type preMoveNestedStep struct {
+	steps []phase.PreMoveStep
+}
+
+func (s *preMoveNestedStep) Step(ctx *phase.PreMoveContext) phase.StepResult {
+	return phase.RunSteps(ctx, s.steps)
+}

@@ -20,5 +20,7 @@ import "pob/battle/internal/domain/phase"
 //	39    タイプ相性による無効化
 //	55    命中判定
 func Steps() []phase.PreMoveStep {
-	return []phase.PreMoveStep{}
+	return []phase.PreMoveStep{
+		NewLegacy(), // 暫定: 移行前の処理一式（3 行動の失敗・Spec の作成）。項目ごとの手順に分割したら削除
+	}
 }
