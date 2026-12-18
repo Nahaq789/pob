@@ -16,6 +16,7 @@ func Steps() []phase.PreMoveStep {
 	return []phase.PreMoveStep{
 		NewSkyDropSkip(),     // 1 フリーフォール
 		NewGrudgeRageClear(), // 2 おんねん・いかり状態の解除
+		NewActionFailure(),   // 3 行動の失敗
 		NewLegacy(),          // 暫定: 移行前の処理一式（3 行動の失敗・Spec の作成）。項目ごとの手順に分割したら削除
 	}
 }
