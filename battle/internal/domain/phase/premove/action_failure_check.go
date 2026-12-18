@@ -20,6 +20,9 @@ func NewActionFailureCheck() *ActionFailureCheck {
 			actionfailure.NewRechargeFailure(),
 			actionfailure.NewSleepFreezeCheck(),
 			actionfailure.NewNoPPFailure(),
+			actionfailure.NewTruantCheck(),
+			actionfailure.NewFocusPunchFailure(),
+			actionfailure.NewFlinchFailure(),
 		},
 	}
 }

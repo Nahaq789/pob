@@ -12,7 +12,7 @@ import (
 // Legacy は枠組みへの移行前の pre_move の処理を、そのまま1つの手順にまとめた暫定の手順。
 // wiki「技の成功判定」の項目ごとの手順に分割したら削除する。
 //
-// 含まれる処理: 3 行動の失敗（ひるみ・アンコール・かなしばり・こんらん・まひ）、Spec の作成。
+// 含まれる処理: 3 行動の失敗（アンコール・かなしばり・こんらん・まひ）、Spec の作成。
 // こんらんの自傷は移行前と同じく TargetSelf の Spec を作って move_resolve に流す（本来は pre_move で完結させる）。
 type Legacy struct{}
 
@@ -23,12 +23,6 @@ func (l *Legacy) Step(ctx *phase.PreMoveContext) phase.StepResult {
 	var messages []string
 
 	otherMap := activeP.Status().OtherMap()
-
-	// ひるみ判定
-	if fl, ok := otherMap[status.OtherCondition(status.Flinch)].(statusother.Flincher); ok {
-		messages = append(messages, fl.Handle(activeP.Name()))
-		return phase.StepResult{Messages: messages, Stop: true}
-	}
 
 	// アンコール判定
 	if enc, ok := otherMap[status.OtherCondition(status.Encore)].(statusother.PreMoveChecker); ok {
