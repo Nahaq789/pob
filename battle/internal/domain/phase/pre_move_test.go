@@ -24,13 +24,18 @@ import (
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 func newPreMovePokemon(name string, st status.Status, moveIds ...int) *pokemon.Pokemon {
+	return newPreMovePokemonWithPP(name, st, 10, moveIds...)
+}
+
+// newPreMovePokemonWithPP は全技の現在 PP を ppCount（最大 PP は 10）にしたポケモンを返す。
+func newPreMovePokemonWithPP(name string, st status.Status, ppCount int, moveIds ...int) *pokemon.Pokemon {
 	a := ability.NewAbility(0, "")
 	var moves [4]*move.Move
 	for i, id := range moveIds {
 		if i >= 4 {
 			break
 		}
-		m := move.NewMove(id, pp.NewPP(vo.NewCount(10), 10), 0, 0, 0, move.DamageClassStatus, ptype.Normal)
+		m := move.NewMove(id, pp.NewPP(vo.NewCount(ppCount), 10), 0, 0, 0, move.DamageClassStatus, ptype.Normal)
 		moves[i] = &m
 	}
 	return pokemon.NewPokemon(
@@ -184,6 +189,54 @@ func TestPreMoveHandle_Freeze(t *testing.T) {
 
 		if !containsMsg(result.Messages, "こおりが溶けた") {
 			t.Errorf("expected thaw message, got %v", result.Messages)
+		}
+	})
+}
+
+// ── PP切れ ─────────────────────────────────────────────────────────────────
+
+func TestPreMoveHandle_NoPP(t *testing.T) {
+	t.Run("PP 0: PhaseEnd", func(t *testing.T) {
+		actor := newPreMovePokemonWithPP("ピカチュウ", status.NewStatus(), 0, 1)
+		b, actorId := newPreMoveBattle(actor)
+
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+
+		if result.NextPhase != phase.PhaseEnd {
+			t.Errorf("expected PhaseEnd, got %v", result.NextPhase)
+		}
+	})
+
+	t.Run("PP 0: PP切れメッセージあり", func(t *testing.T) {
+		actor := newPreMovePokemonWithPP("ピカチュウ", status.NewStatus(), 0, 1)
+		b, actorId := newPreMoveBattle(actor)
+
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+
+		if !containsMsg(result.Messages, "技のポイントがなかった") {
+			t.Errorf("expected no-PP message, got %v", result.Messages)
+		}
+	})
+
+	t.Run("PP 残り1: PhaseMoveResolve に進む", func(t *testing.T) {
+		actor := newPreMovePokemonWithPP("ピカチュウ", status.NewStatus(), 1, 1)
+		b, actorId := newPreMoveBattle(actor)
+
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+
+		if result.NextPhase != phase.PhaseMoveResolve {
+			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
+		}
+	})
+
+	t.Run("PP 残り1: メッセージなし", func(t *testing.T) {
+		actor := newPreMovePokemonWithPP("ピカチュウ", status.NewStatus(), 1, 1)
+		b, actorId := newPreMoveBattle(actor)
+
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+
+		if len(result.Messages) != 0 {
+			t.Errorf("expected no messages, got %v", result.Messages)
 		}
 	})
 }

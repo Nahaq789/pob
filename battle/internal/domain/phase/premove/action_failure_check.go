@@ -19,6 +19,7 @@ func NewActionFailureCheck() *ActionFailureCheck {
 		checks: []phase.PreMoveStep{
 			actionfailure.NewRechargeFailure(),
 			actionfailure.NewSleepFreezeCheck(),
+			actionfailure.NewNoPPFailure(),
 		},
 	}
 }
