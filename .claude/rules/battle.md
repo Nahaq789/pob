@@ -86,7 +86,12 @@ PP を消費した時点で「最後に使った技」として記録する（�
 - 細かい項目を持つ項目（3 行動の失敗の 3-1〜3-17 等）は**サブパッケージ**で表す（例: `premove/actionfailure/`）。その項目の手順は中に手順のリストを持ち、`phase.RunSteps` で順に実行する。細かい項目は必要なものだけ作る
 - まとまり・所属はパッケージや型などコードの構造で表す。コメントだけでグループを表す実装はしない
 - 手順を順に実行し Stop / Err で打ち切るループは `phase.RunSteps` に一本化する（`PreMovePhaseHandler` と入れ子の手順の両方から使う）
-- ハンドラーのファイル名は内容で付ける（例: `type_immunity.go`, `accuracy.go`）。wiki の項目番号はコメントに残す
+- 手順の命名ルール（技名だけの名前にしない。同じ技が複数項目に出るため: フリーフォールは 1・3-1・11・44）
+  - 原因が1つに決まる項目: `<原因><何が起きるか>`（例: 1 → `SkyDropSkip`、2 → `GrudgeRageClear`）
+  - 原因が複数ある項目: `<分類><何が起きるか>`（例: 38 → `AbilityImmunity`、39 → `TypeImmunity`、55 → `AccuracyCheck`）
+  - ファイル名は型名のスネークケース（例: `sky_drop_skip.go`）。末尾が `_windows`・`_linux`・`_js`・`_arm` 等の GOOS/GOARCH 名になるとビルド対象外になるため避ける
+  - コンストラクタは `New<型名>()`、型の直前に `var _ phase.PreMoveStep = (*<型名>)(nil)` を置く
+  - 型のコメントに wiki の項目番号（`wiki 技の成功判定 <No.>`）を書き、未実装なら `未実装: 何もせず通過する。` と明記する
 - 特性による無効化は、項目ごとのハンドラーが Registry から特性 ID で個別ハンドラーを引く
 - ターン終了時の処理（かそく・毒/天気ダメージ等）は `pre_move`/`post_move` ではなくターン終了フェーズで扱う
 - `pre_move` の手順の順番は `phase/premove` の `Steps()` に wiki 順のリストとして1か所で定義する（`phase` から `premove` を import すると循環するため）

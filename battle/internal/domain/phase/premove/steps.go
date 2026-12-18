@@ -8,19 +8,14 @@ package premove
 
 import "pob/battle/internal/domain/phase"
 
-// Steps は wiki「技の成功判定」の順に並べた pre_move の手順を返す。
+// Steps は wiki「技の成功判定」の項目 1〜65 の順に並べた pre_move の手順を返す。
+// 1つの項目に1つの手順が対応する（細かい項目を持つ項目はサブパッケージで表す）。
+// 対象外の項目（3-7 バッジ/大試練・5 Zワザ・19 マックスレイドバトル・34 ダイウォール）は手順を作らない。
 // プロセス起動時に1回だけ呼び、Registry.AddPreMoveStep で登録する。
-//
-// 予定している手順（wiki 項目番号）:
-//
-//	3     行動の失敗（ねむり/こおり・ひるみ・アンコール・かなしばり・こんらん自傷・まひ）
-//	10    技のタイプ変更（Spec の作成）
-//	12    PP 消費・最後に使った技の記録
-//	38    特性による無効化（もらいび等）
-//	39    タイプ相性による無効化
-//	55    命中判定
 func Steps() []phase.PreMoveStep {
 	return []phase.PreMoveStep{
-		NewLegacy(), // 暫定: 移行前の処理一式（3 行動の失敗・Spec の作成）。項目ごとの手順に分割したら削除
+		NewSkyDropSkip(),     // 1 フリーフォール
+		NewGrudgeRageClear(), // 2 おんねん・いかり状態の解除
+		NewLegacy(),          // 暫定: 移行前の処理一式（3 行動の失敗・Spec の作成）。項目ごとの手順に分割したら削除
 	}
 }
