@@ -90,6 +90,7 @@ PP を消費した時点で「最後に使った技」として記録する（�
 - 手順の命名ルール（技名だけの名前にしない。同じ技が複数項目に出るため: フリーフォールは 1・3-1・11・44）
   - 原因が1つに決まる項目: `<原因><何が起きるか>`（例: 1 → `SkyDropSkip`、2 → `GrudgeRageClear`）
   - 原因が複数ある項目: `<分類><何が起きるか>`（例: 38 → `AbilityImmunity`、39 → `TypeImmunity`、55 → `AccuracyCheck`）
+  - 行動の失敗系は、該当すれば必ず止まるものを `〜Failure`（例: 3-1 `RechargeFailure`、3-3 `NoPPFailure`）、判定の結果動ける場合もあるものを `〜Check`（例: 3 `ActionFailureCheck`、3-2 `SleepFreezeCheck`、3-4 `TruantCheck`）とする
   - ファイル名は型名のスネークケース（例: `sky_drop_skip.go`）。末尾が `_windows`・`_linux`・`_js`・`_arm` 等の GOOS/GOARCH 名になるとビルド対象外になるため避ける
   - コンストラクタは `New<型名>()`、型の直前に `var _ phase.PreMoveStep = (*<型名>)(nil)` を置く
   - 型のコメントに wiki の項目番号（`wiki 技の成功判定 <No.>`）を書き、未実装なら `未実装: 何もせず通過する。` と明記する

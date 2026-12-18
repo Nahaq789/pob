@@ -65,3 +65,7 @@ cd box && go generate ./...   # wire_gen.go の再生成
 
 - コミットメッセージに `Co-Authored-By: Claude ...` 等の Claude の attribution を**付けない**（GitHub のコントリビューションに載るため）
 - PR の説明文にも Claude の署名（`Generated with Claude Code` 等）を付けない
+
+## Claude の作業
+
+- ユーザーの指示があるまで、サブエージェント（web-fetch エージェント等）で Web ページを取得しない（トークン消費が大きいため）。外部の確認が必要なときは、先に取得してよいかユーザーに確認する
