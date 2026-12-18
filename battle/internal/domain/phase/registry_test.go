@@ -199,3 +199,25 @@ func TestRegistry_AddResolveBase(t *testing.T) {
 		}
 	})
 }
+
+// registryTestStep は PreMoveStep を満たすダミー。
+type registryTestStep struct{ tag int }
+
+func (s *registryTestStep) Step(ctx *PreMoveContext) StepResult { return StepResult{} }
+
+func TestRegistry_AddPreMoveStep(t *testing.T) {
+	t.Run("複数登録: 登録順が保持される", func(t *testing.T) {
+		r := NewRegistry()
+		for _, tag := range []int{1, 2, 3} {
+			r.AddPreMoveStep(&registryTestStep{tag})
+		}
+		if len(r.preMoveSteps) != 3 {
+			t.Fatalf("expected 3 steps, got %d", len(r.preMoveSteps))
+		}
+		for i, want := range []int{1, 2, 3} {
+			if got := r.preMoveSteps[i].(*registryTestStep).tag; got != want {
+				t.Errorf("index %d: expected tag %d, got %d", i, want, got)
+			}
+		}
+	})
+}

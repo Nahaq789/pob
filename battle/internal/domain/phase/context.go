@@ -40,10 +40,13 @@ func NewExitContext(actorId string, abilityId, itemId int, incoming *pokemon.Pok
 	}
 }
 
+// PreMoveContext は pre_move フェーズの各手順で共有するコンテキスト。
+// 手順にはポインタで渡され、前の手順の結果（Spec 等）を後の手順に引き継ぐ。
 type PreMoveContext struct {
 	ActorId string
 	MoveId  int
 	Battle  *battle.Battle
+	Spec    *damage.Spec // 技の仕様。手順の中で作成・書き換えし（タイプ変更等）、move_resolve に渡す
 }
 
 func NewPreMoveContext(actorId string, moveId int, battle *battle.Battle) PreMoveContext {

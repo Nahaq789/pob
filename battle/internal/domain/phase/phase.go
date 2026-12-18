@@ -22,6 +22,20 @@ type ExitHandler interface {
 	Handle(ctx ExitContext) Result
 }
 
+// PreMoveStep は pre_move フェーズの1手順（wiki「技の成功判定」の1項目）のインターフェース。
+// 実装は phase/premove に置き、順番は premove.Steps() で定義する。
+// インスタンスは全バトルで共有されるため、構造体にバトルごとの状態を持たせないこと。
+type PreMoveStep interface {
+	Step(ctx *PreMoveContext) StepResult
+}
+
+// StepResult は PreMoveStep の実行結果。
+type StepResult struct {
+	Messages []string // 手順で発生したメッセージ
+	Stop     bool     // true なら以降の手順を実行せず、技の処理を打ち切る（行動の失敗・外れ・無効等）
+	Err      error    // 異常系
+}
+
 // DamageModHandler は技解決フェーズの補正値を返すハンドラーのインターフェース。
 // 基本ハンドラー（急所・タイプ相性・やけど等）と特殊ハンドラー（技・特性・道具）の両方が実装する。
 type DamageModHandler interface {

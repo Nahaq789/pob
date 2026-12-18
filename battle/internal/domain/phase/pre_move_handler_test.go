@@ -1,0 +1,139 @@
+package phase_test
+
+import (
+	"errors"
+	"testing"
+
+	"pob/battle/internal/domain/damage"
+	"pob/battle/internal/domain/phase"
+)
+
+// preMoveFakeStep は呼び出しを calls に記録し、固定の結果を返すテスト用の手順。
+type preMoveFakeStep struct {
+	name   string
+	calls  *[]string
+	result phase.StepResult
+	setup  func(ctx *phase.PreMoveContext)
+}
+
+func (s *preMoveFakeStep) Step(ctx *phase.PreMoveContext) phase.StepResult {
+	*s.calls = append(*s.calls, s.name)
+	if s.setup != nil {
+		s.setup(ctx)
+	}
+	return s.result
+}
+
+func newPreMoveFakeHandler(steps ...phase.PreMoveStep) *phase.PreMovePhaseHandler {
+	r := phase.NewRegistry()
+	for _, s := range steps {
+		r.AddPreMoveStep(s)
+	}
+	return phase.NewPreMovePhaseHandler(r)
+}
+
+func TestPreMovePhaseHandler_Handle(t *testing.T) {
+	t.Run("手順なし: PhaseMoveResolve", func(t *testing.T) {
+		result := newPreMoveFakeHandler().Handle(phase.PreMoveContext{})
+		if result.NextPhase != phase.PhaseMoveResolve {
+			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
+		}
+	})
+
+	t.Run("全手順を通過: 登録順に実行される", func(t *testing.T) {
+		var calls []string
+		h := newPreMoveFakeHandler(
+			&preMoveFakeStep{name: "a", calls: &calls},
+			&preMoveFakeStep{name: "b", calls: &calls},
+			&preMoveFakeStep{name: "c", calls: &calls},
+		)
+		h.Handle(phase.PreMoveContext{})
+		if len(calls) != 3 || calls[0] != "a" || calls[1] != "b" || calls[2] != "c" {
+			t.Errorf("expected [a b c], got %v", calls)
+		}
+	})
+
+	t.Run("全手順を通過: 各手順のメッセージが順に集まる", func(t *testing.T) {
+		var calls []string
+		h := newPreMoveFakeHandler(
+			&preMoveFakeStep{name: "a", calls: &calls, result: phase.StepResult{Messages: []string{"m1"}}},
+			&preMoveFakeStep{name: "b", calls: &calls, result: phase.StepResult{Messages: []string{"m2", "m3"}}},
+		)
+		result := h.Handle(phase.PreMoveContext{})
+		if len(result.Messages) != 3 || result.Messages[0] != "m1" || result.Messages[2] != "m3" {
+			t.Errorf("expected [m1 m2 m3], got %v", result.Messages)
+		}
+	})
+
+	t.Run("手順で設定した Spec: 後の手順と ResolveSpec に引き継がれる", func(t *testing.T) {
+		var calls []string
+		var seen *damage.Spec
+		h := newPreMoveFakeHandler(
+			&preMoveFakeStep{name: "build", calls: &calls, setup: func(ctx *phase.PreMoveContext) {
+				ctx.Spec = &damage.Spec{Power: 90}
+			}},
+			&preMoveFakeStep{name: "read", calls: &calls, setup: func(ctx *phase.PreMoveContext) {
+				seen = ctx.Spec
+			}},
+		)
+		result := h.Handle(phase.PreMoveContext{})
+		if seen == nil || seen.Power != 90 {
+			t.Errorf("expected later step to see Spec{Power: 90}, got %+v", seen)
+		}
+		if result.ResolveSpec == nil || result.ResolveSpec.Power != 90 {
+			t.Errorf("expected ResolveSpec{Power: 90}, got %+v", result.ResolveSpec)
+		}
+	})
+
+	t.Run("Stop: PhaseEnd", func(t *testing.T) {
+		var calls []string
+		h := newPreMoveFakeHandler(
+			&preMoveFakeStep{name: "stop", calls: &calls, result: phase.StepResult{Stop: true}},
+		)
+		result := h.Handle(phase.PreMoveContext{})
+		if result.NextPhase != phase.PhaseEnd {
+			t.Errorf("expected PhaseEnd, got %v", result.NextPhase)
+		}
+	})
+
+	t.Run("Stop: 以降の手順は実行されない", func(t *testing.T) {
+		var calls []string
+		h := newPreMoveFakeHandler(
+			&preMoveFakeStep{name: "a", calls: &calls},
+			&preMoveFakeStep{name: "stop", calls: &calls, result: phase.StepResult{Stop: true}},
+			&preMoveFakeStep{name: "after", calls: &calls},
+		)
+		h.Handle(phase.PreMoveContext{})
+		if len(calls) != 2 || calls[1] != "stop" {
+			t.Errorf("expected [a stop], got %v", calls)
+		}
+	})
+
+	t.Run("Stop: それまでのメッセージと Stop した手順のメッセージが返る", func(t *testing.T) {
+		var calls []string
+		h := newPreMoveFakeHandler(
+			&preMoveFakeStep{name: "a", calls: &calls, result: phase.StepResult{Messages: []string{"m1"}}},
+			&preMoveFakeStep{name: "stop", calls: &calls, result: phase.StepResult{Messages: []string{"m2"}, Stop: true}},
+		)
+		result := h.Handle(phase.PreMoveContext{})
+		if len(result.Messages) != 2 || result.Messages[0] != "m1" || result.Messages[1] != "m2" {
+			t.Errorf("expected [m1 m2], got %v", result.Messages)
+		}
+	})
+
+	t.Run("Err: Err が返り以降の手順は実行されない", func(t *testing.T) {
+		var calls []string
+		wantErr := errors.New("boom")
+		h := newPreMoveFakeHandler(
+			&preMoveFakeStep{name: "err", calls: &calls, result: phase.StepResult{Err: wantErr}},
+			&preMoveFakeStep{name: "after", calls: &calls},
+		)
+		result := h.Handle(phase.PreMoveContext{})
+		if !errors.Is(result.Err, wantErr) {
+			t.Errorf("expected %v, got %v", wantErr, result.Err)
+		}
+		if len(calls) != 1 {
+			t.Errorf("expected [err], got %v", calls)
+		}
+	})
+}

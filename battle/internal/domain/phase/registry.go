@@ -7,6 +7,8 @@ type Registry struct {
 	entry handlerSet[EntryHandler] // 登場時（いかく等）
 	exit  handlerSet[ExitHandler]  // 退場時（さいせいりょく等）
 
+	preMoveSteps []PreMoveStep // 技使用前の手順（wiki「技の成功判定」順）。登録順に実行
+
 	resolveBaseHandlers []DamageModHandler              // 全ての攻撃に適用するダメージ補正（急所・タイプ相性・天気等）。登録順に実行
 	resolve             sidedHandlers[DamageModHandler] // 特性・道具のダメージ補正（スナイパー・マルチスケイル等）
 	resolveMoveHandlers map[int]MoveHandler             // 技ID ごとの技ハンドラー
@@ -23,6 +25,7 @@ func NewRegistry() *Registry {
 	r := &Registry{
 		entry:               newHandlerSet[EntryHandler](),
 		exit:                newHandlerSet[ExitHandler](),
+		preMoveSteps:        []PreMoveStep{},
 		resolveBaseHandlers: []DamageModHandler{},
 		resolve:             newSidedHandlers[DamageModHandler](),
 		resolveMoveHandlers: map[int]MoveHandler{},
@@ -75,6 +78,12 @@ func (r *Registry) RegisterExitAbility(abilityId int, h ExitHandler) {
 // RegisterExitItem は退場時に発動する道具ハンドラーを登録する。同じIDで再登録した場合は上書きする。
 func (r *Registry) RegisterExitItem(itemId int, h ExitHandler) {
 	r.exit.item[itemId] = h
+}
+
+// AddPreMoveStep は pre_move の手順を末尾に追加する。登録順に実行される。
+// 通常は premove.Steps() の順に登録する。
+func (r *Registry) AddPreMoveStep(s PreMoveStep) {
+	r.preMoveSteps = append(r.preMoveSteps, s)
 }
 
 // AddResolveBase は全ての攻撃に適用するダメージ補正ハンドラーを末尾に追加する。登録順に実行される。

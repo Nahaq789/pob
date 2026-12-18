@@ -10,6 +10,7 @@ import (
 	"pob/battle/internal/domain/move"
 	"pob/battle/internal/domain/nature"
 	"pob/battle/internal/domain/phase"
+	"pob/battle/internal/domain/phase/premove"
 	"pob/battle/internal/domain/player"
 	"pob/battle/internal/domain/pokemon"
 	"pob/battle/internal/domain/pp"
@@ -70,6 +71,15 @@ func newPreMoveBattle(actor *pokemon.Pokemon) (*battle.Battle, string) {
 	return battle.NewBattle(p1, p2), "actor"
 }
 
+// newPreMoveHandler は premove.Steps() を登録した PreMovePhaseHandler を返す。
+func newPreMoveHandler() *phase.PreMovePhaseHandler {
+	r := phase.NewRegistry()
+	for _, s := range premove.Steps() {
+		r.AddPreMoveStep(s)
+	}
+	return phase.NewPreMovePhaseHandler(r)
+}
+
 func containsMsg(msgs []string, sub string) bool {
 	for _, m := range msgs {
 		if strings.Contains(m, sub) {
@@ -86,7 +96,7 @@ func TestPreMoveHandle_NoStatus(t *testing.T) {
 		actor := newPreMovePokemon("ピカチュウ", status.NewStatus(), 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if result.NextPhase != phase.PhaseMoveResolve {
 			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
@@ -97,7 +107,7 @@ func TestPreMoveHandle_NoStatus(t *testing.T) {
 		actor := newPreMovePokemon("ピカチュウ", status.NewStatus(), 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if len(result.Messages) != 0 {
 			t.Errorf("expected no messages, got %v", result.Messages)
@@ -117,7 +127,7 @@ func TestPreMoveHandle_Sleep(t *testing.T) {
 		actor := newPreMovePokemon("カビゴン", st, 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if result.NextPhase != phase.PhaseEnd {
 			t.Errorf("expected PhaseEnd, got %v", result.NextPhase)
@@ -133,7 +143,7 @@ func TestPreMoveHandle_Sleep(t *testing.T) {
 		actor := newPreMovePokemon("カビゴン", st, 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if !containsMsg(result.Messages, "ぐうぐう眠っている") {
 			t.Errorf("expected sleep message, got %v", result.Messages)
@@ -154,7 +164,7 @@ func TestPreMoveHandle_Freeze(t *testing.T) {
 		actor := newPreMovePokemon("ラプラス", st, 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if result.NextPhase != phase.PhaseMoveResolve {
 			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
@@ -170,7 +180,7 @@ func TestPreMoveHandle_Freeze(t *testing.T) {
 		actor := newPreMovePokemon("ラプラス", st, 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if !containsMsg(result.Messages, "こおりが溶けた") {
 			t.Errorf("expected thaw message, got %v", result.Messages)
@@ -187,7 +197,7 @@ func TestPreMoveHandle_Flinch(t *testing.T) {
 		actor := newPreMovePokemon("ピカチュウ", st, 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if result.NextPhase != phase.PhaseEnd {
 			t.Errorf("expected PhaseEnd, got %v", result.NextPhase)
@@ -200,7 +210,7 @@ func TestPreMoveHandle_Flinch(t *testing.T) {
 		actor := newPreMovePokemon("ピカチュウ", st, 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if !containsMsg(result.Messages, "ひるんで") {
 			t.Errorf("expected flinch message, got %v", result.Messages)
@@ -217,7 +227,7 @@ func TestPreMoveHandle_Encore(t *testing.T) {
 		actor := newPreMovePokemon("ピクシー", st, 1, 2)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
 
 		if result.NextPhase != phase.PhaseEnd {
 			t.Errorf("expected PhaseEnd, got %v", result.NextPhase)
@@ -230,7 +240,7 @@ func TestPreMoveHandle_Encore(t *testing.T) {
 		actor := newPreMovePokemon("ピクシー", st, 1, 2)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
 
 		if !containsMsg(result.Messages, "アンコール") {
 			t.Errorf("expected encore message, got %v", result.Messages)
@@ -243,7 +253,7 @@ func TestPreMoveHandle_Encore(t *testing.T) {
 		actor := newPreMovePokemon("ピクシー", st, 1, 2)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if result.NextPhase != phase.PhaseMoveResolve {
 			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
@@ -256,7 +266,7 @@ func TestPreMoveHandle_Encore(t *testing.T) {
 		actor := newPreMovePokemon("ピクシー", st, 1, 2)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if len(result.Messages) != 0 {
 			t.Errorf("expected no messages, got %v", result.Messages)
@@ -273,7 +283,7 @@ func TestPreMoveHandle_MoveDisabled(t *testing.T) {
 		actor := newPreMovePokemon("ゲンガー", st, 1, 2)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if result.NextPhase != phase.PhaseEnd {
 			t.Errorf("expected PhaseEnd, got %v", result.NextPhase)
@@ -286,7 +296,7 @@ func TestPreMoveHandle_MoveDisabled(t *testing.T) {
 		actor := newPreMovePokemon("ゲンガー", st, 1, 2)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if !containsMsg(result.Messages, "かなしばり") {
 			t.Errorf("expected move-disabled message, got %v", result.Messages)
@@ -299,7 +309,7 @@ func TestPreMoveHandle_MoveDisabled(t *testing.T) {
 		actor := newPreMovePokemon("ゲンガー", st, 1, 2)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
 
 		if result.NextPhase != phase.PhaseMoveResolve {
 			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
@@ -316,7 +326,7 @@ func TestPreMoveHandle_Confusion(t *testing.T) {
 		actor := newPreMovePokemon("フシギダネ", st, 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if result.NextPhase != phase.PhaseMoveResolve {
 			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
@@ -329,7 +339,7 @@ func TestPreMoveHandle_Confusion(t *testing.T) {
 		actor := newPreMovePokemon("フシギダネ", st, 1)
 		b, actorId := newPreMoveBattle(actor)
 
-		result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
 		if !containsMsg(result.Messages, "混乱が解けた") {
 			t.Errorf("expected confusion-cleared message, got %v", result.Messages)
@@ -344,7 +354,7 @@ func TestPreMoveHandle_Confusion(t *testing.T) {
 			actor := newPreMovePokemon("フシギダネ", st, 1)
 			b, actorId := newPreMoveBattle(actor)
 
-			result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+			result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 			if result.NextPhase == phase.PhaseMoveResolve && result.ResolveSpec != nil {
 				if result.ResolveSpec.TargetSelf {
 					gotSelfHit = true
@@ -372,7 +382,7 @@ func TestPreMoveHandle_Confusion(t *testing.T) {
 			actor := newPreMovePokemon("フシギダネ", st, 1)
 			b, actorId := newPreMoveBattle(actor)
 
-			result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+			result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 			if result.NextPhase == phase.PhaseMoveResolve && result.ResolveSpec != nil &&
 				result.ResolveSpec.TargetSelf && containsMsg(result.Messages, "自分を攻撃した") {
 				found = true
@@ -399,7 +409,7 @@ func TestPreMoveHandle_Paralysis(t *testing.T) {
 			actor := newPreMovePokemon("デンリュウ", st, 1)
 			b, actorId := newPreMoveBattle(actor)
 
-			result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+			result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 			switch result.NextPhase {
 			case phase.PhaseEnd:
 				gotEnd = true
@@ -429,7 +439,7 @@ func TestPreMoveHandle_Paralysis(t *testing.T) {
 			actor := newPreMovePokemon("デンリュウ", st, 1)
 			b, actorId := newPreMoveBattle(actor)
 
-			result := phase.NewPreMovePhaseHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+			result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 			if result.NextPhase == phase.PhaseEnd && containsMsg(result.Messages, "しびれて") {
 				found = true
 				break

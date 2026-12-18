@@ -1,133 +1,28 @@
 package phase
 
-import (
-	"pob/battle/internal/domain/damage"
-	"pob/battle/internal/domain/move"
-	"pob/battle/internal/domain/ptype"
-	"pob/battle/internal/domain/status"
-	statusother "pob/battle/internal/domain/status/other"
-)
-
-type PreMovePhaseHandler struct{}
-
-func NewPreMovePhaseHandler() *PreMovePhaseHandler {
-	return &PreMovePhaseHandler{}
+// PreMovePhaseHandler は技の効果が出る前の処理（行動の失敗・PP消費・技の成功判定・命中判定等）を行う。
+// Registry に登録された手順を先頭から順に実行し、いずれかが Stop を返した時点で打ち切る。
+type PreMovePhaseHandler struct {
+	registry *Registry
 }
 
+func NewPreMovePhaseHandler(r *Registry) *PreMovePhaseHandler {
+	return &PreMovePhaseHandler{registry: r}
+}
+
+// Handle は手順を順に実行する。
+// 打ち切られた場合は PhaseEnd を、全手順を通過した場合は PhaseMoveResolve と ctx.Spec を返す。
 func (pre *PreMovePhaseHandler) Handle(ctx PreMoveContext) Result {
-	actor := ctx.Battle.PlayerById(ctx.ActorId)
-	activeP := actor.Active()
 	var messages []string
-
-	// 状態異常判定
-	main := activeP.Status().Main()
-	if main != nil {
-		switch main.Condition() {
-		case status.Sleep:
-			activeP.DecrementMainStatusCount()
-			message, ok := main.IsSleep(activeP.Name())
-			messages = append(messages, message)
-			if ok {
-				return Result{
-					Messages:  messages,
-					NextPhase: PhaseEnd,
-				}
-			}
-		case status.Freeze:
-			activeP.DecrementMainStatusCount()
-			message, ok := main.IsFreeze(activeP.Name())
-			messages = append(messages, message)
-			if ok {
-				return Result{
-					Messages:  messages,
-					NextPhase: PhaseEnd,
-				}
-			}
-		default:
+	for _, s := range pre.registry.preMoveSteps {
+		r := s.Step(&ctx)
+		messages = append(messages, r.Messages...)
+		if r.Err != nil {
+			return Result{Messages: messages, Err: r.Err}
 		}
-	}
-
-	otherMap := activeP.Status().OtherMap()
-
-	// ひるみ判定
-	if fl, ok := otherMap[status.OtherCondition(status.Flinch)].(statusother.Flincher); ok {
-		messages = append(messages, fl.Handle(activeP.Name()))
-		return Result{Messages: messages, NextPhase: PhaseEnd}
-	}
-
-	// アンコール判定
-	if enc, ok := otherMap[status.OtherCondition(status.Encore)].(statusother.PreMoveChecker); ok {
-		if message, blocked := enc.Handle(ctx.MoveId, activeP.Status().Others()); blocked {
-			messages = append(messages, message)
+		if r.Stop {
 			return Result{Messages: messages, NextPhase: PhaseEnd}
 		}
 	}
-
-	// かなしばり判定
-	if md, ok := otherMap[status.OtherCondition(status.MoveDisabled)].(statusother.PreMoveChecker); ok {
-		if message, blocked := md.Handle(ctx.MoveId, activeP.Status().Others()); blocked {
-			messages = append(messages, message)
-			return Result{Messages: messages, NextPhase: PhaseEnd}
-		}
-	}
-
-	// 混乱判定
-	if confuseStatus, ok := otherMap[status.OtherCondition(status.Confusion)]; ok {
-		cleared, _, message := confuseStatus.Resolve(status.OtherStatusContext{ActorName: activeP.Name()})
-		if cleared {
-			activeP.RemoveOtherStatus(status.OtherCondition(status.Confusion))
-			if message != "" {
-				messages = append(messages, message)
-			}
-		}
-		if !cleared {
-			if selfHitter, ok := confuseStatus.(statusother.SelfHitter); ok {
-				if msg, hit := selfHitter.CheckSelfHit(activeP.Name()); hit {
-					messages = append(messages, msg)
-					spec := &damage.Spec{
-						ActorId:    ctx.ActorId,
-						Type:       ptype.None,
-						Power:      40,
-						Category:   move.DamageClassPhysical,
-						MustHit:    true,
-						CanCrit:    false,
-						TargetSelf: true,
-					}
-					return Result{Messages: messages, NextPhase: PhaseMoveResolve, ResolveSpec: spec}
-				}
-			}
-		}
-	}
-
-	// まひ状態であれば、このタイミングで麻痺の判定をおこなう
-	if main != nil && main.IsParalysis() {
-		if message, p := main.CheckParalysis(activeP.Name()); p {
-			messages = append(messages, message)
-			return Result{
-				Messages:  messages,
-				NextPhase: PhaseEnd,
-			}
-		}
-	}
-
-	m, err := activeP.MoveById(ctx.MoveId)
-	if err != nil {
-		return Result{Err: err}
-	}
-	spec := &damage.Spec{
-		ActorId:  ctx.ActorId,
-		MoveId:   ctx.MoveId,
-		Type:     m.Type(),
-		Power:    m.Power(),
-		Category: m.DamageClass(),
-		MustHit:  m.Accuracy() == 0,
-		CanCrit:  true,
-		// TODO: Move に急所ランク補正(PokeAPI meta.crit_rate)を追加後に設定
-		CritBonus: 0,
-	}
-	return Result{
-		Messages:    messages,
-		NextPhase:   PhaseMoveResolve,
-		ResolveSpec: spec,
-	}
+	return Result{Messages: messages, NextPhase: PhaseMoveResolve, ResolveSpec: ctx.Spec}
 }
