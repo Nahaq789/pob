@@ -60,3 +60,8 @@ box サービスは `google/wire` を使用した DI 構成。
 ```bash
 cd box && go generate ./...   # wire_gen.go の再生成
 ```
+
+## Git
+
+- コミットメッセージに `Co-Authored-By: Claude ...` 等の Claude の attribution を**付けない**（GitHub のコントリビューションに載るため）
+- PR の説明文にも Claude の署名（`Generated with Claude Code` 等）を付けない
