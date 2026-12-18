@@ -98,7 +98,8 @@ func (ar *ActionResolveOrchestrator) Handle(b *battle.Battle) (map[string][]stri
 	}
 
 	// 技
-	// TODO これってMoveRequestをどこで追加してる?
+	// MoveRequest は Player.SelectMove で積まれる（WebSocket → application 層から呼ぶ想定）。
+	// ここでは Battle の PendingMoves に移すだけで、技の実行は MoveResolveOrchestrator が行う。
 	for _, pl := range players {
 		if req := pl.PullPendingMove(); req != nil {
 			ar.moveSelectHandler.Handle(*req, b)

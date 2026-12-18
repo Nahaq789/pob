@@ -92,7 +92,7 @@ func (p *Player) SelectMove(moveId int) error {
 		return errors.New("cannot select this move")
 	}
 
-	p.pendingMove = &MoveRequest{Pokemon: pokemon, MoveId: moveId}
+	p.pendingMove = &MoveRequest{PlayerId: p.id, Pokemon: pokemon, MoveId: moveId}
 	p.pendingSwitch = nil
 	return nil
 }

@@ -393,6 +393,9 @@ func TestHandle_SwitchAndMove(t *testing.T) {
 	if pending[0].MoveId != 1 {
 		t.Errorf("PendingMoves[0].MoveId = %d, want 1", pending[0].MoveId)
 	}
+	if pending[0].PlayerId != "p2" {
+		t.Errorf("PendingMoves[0].PlayerId = %q, want \"p2\"", pending[0].PlayerId)
+	}
 
 	// 技の result メッセージはこのフェーズでは生成されない
 	// → result["p2"] は交代に対する相手視点メッセージのみ（2件）

@@ -15,7 +15,7 @@ type Registry struct {
 	statMod             sidedHandlers[StatModHandler] // 特性・道具の能力値補正（ちからもち・とつげきチョッキ等）
 
 	onHit    handlerSet[OnHitHandler]    // 被ダメージ時（じきゅうりょく・きのみ等）
-	postMove handlerSet[PostMoveHandler] // ターン終了時（かそく等）
+	postMove handlerSet[PostMoveHandler] // 技を使った直後（いのちのたま・反動等）
 }
 
 // NewRegistry は全ての登録先を空の状態で初期化した Registry を返す。
@@ -143,12 +143,12 @@ func (r *Registry) RegisterOnHitItem(itemId int, h OnHitHandler) {
 	r.onHit.item[itemId] = h
 }
 
-// RegisterPostMoveAbility はターン終了時に発動する特性ハンドラーを登録する。同じIDで再登録した場合は上書きする。
+// RegisterPostMoveAbility は技を使った直後に発動する特性ハンドラーを登録する。同じIDで再登録した場合は上書きする。
 func (r *Registry) RegisterPostMoveAbility(abilityId int, h PostMoveHandler) {
 	r.postMove.ability[abilityId] = h
 }
 
-// RegisterPostMoveItem はターン終了時に発動する道具ハンドラーを登録する。同じIDで再登録した場合は上書きする。
+// RegisterPostMoveItem は技を使った直後に発動する道具ハンドラーを登録する。同じIDで再登録した場合は上書きする。
 func (r *Registry) RegisterPostMoveItem(itemId int, h PostMoveHandler) {
 	r.postMove.item[itemId] = h
 }

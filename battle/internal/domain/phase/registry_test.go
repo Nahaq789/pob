@@ -21,7 +21,7 @@ func (h *registryTestHandler) Mod(ctx MoveResolveContext) damage.DamageMod { ret
 func (h *registryTestHandler) AfterEffect(ctx MoveResolveContext) Result   { return Result{} }
 func (h *registryTestHandler) HitCount() int                               { return 1 }
 func (h *registryTestHandler) OnHit(ctx MoveResolveContext) Result         { return Result{} }
-func (h *registryTestHandler) TurnEnd(ctx PostMoveContext) Result          { return Result{} }
+func (h *registryTestHandler) AfterMove(ctx PostMoveContext) Result        { return Result{} }
 
 func registryTestTag(h any) (int, bool) {
 	switch v := h.(type) {

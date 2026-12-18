@@ -46,12 +46,12 @@ type Pokemon struct {
 	moves     [4]*move.Move
 
 	// 動的データ
-	currentHP          hp.HP
-	rank               rank.Rank
-	status             status.Status
-	heldItem           *item.Item
-	lastConsumedItem   *item.Item
-	lastSelectedMoveId int
+	currentHP        hp.HP
+	rank             rank.Rank
+	status           status.Status
+	heldItem         *item.Item
+	lastConsumedItem *item.Item
+	lastUsedMoveId   int
 	// このターンに場に出たばかりかフラグ
 	justEntered bool
 	events      []DomainEvent
@@ -184,10 +184,12 @@ func (p *Pokemon) IsJustEntered() bool {
 	return p.justEntered
 }
 
-func (p *Pokemon) LastSelectedMoveId() int { return p.lastSelectedMoveId }
+// LastUsedMoveId は最後に使った技（PP を消費した技）の ID を返す。アンコール・かなしばり等が参照する。
+func (p *Pokemon) LastUsedMoveId() int { return p.lastUsedMoveId }
 
-func (p *Pokemon) SetLastSelectedMoveId(moveId int) {
-	p.lastSelectedMoveId = moveId
+// SetLastUsedMoveId は最後に使った技を記録する。PP を消費したタイミングで呼ぶ。
+func (p *Pokemon) SetLastUsedMoveId(moveId int) {
+	p.lastUsedMoveId = moveId
 }
 
 func (p *Pokemon) RemoveOtherStatus(kind status.OtherCondition) {

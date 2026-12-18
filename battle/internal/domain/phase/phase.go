@@ -22,12 +22,6 @@ type ExitHandler interface {
 	Handle(ctx ExitContext) Result
 }
 
-// PreMoveHandler は技使用前フェーズのハンドラーのインターフェース。
-// ポケモンの行動チェック等を実施する。
-type PreMoveHandler interface {
-	Handle(ctx PreMoveContext)
-}
-
 // DamageModHandler は技解決フェーズの補正値を返すハンドラーのインターフェース。
 // 基本ハンドラー（急所・タイプ相性・やけど等）と特殊ハンドラー（技・特性・道具）の両方が実装する。
 type DamageModHandler interface {
@@ -55,10 +49,11 @@ type FixedDamager interface {
 	FixedDamage(ctx MoveResolveContext) int
 }
 
-// PostMoveHandler はターン終了時に発動するハンドラーのインターフェース。
-// 加速等のターン終了時発動特性・道具が実装する。
+// PostMoveHandler は技を使った直後に発動するハンドラーのインターフェース。
+// いのちのたまの反動・反動ダメージ・とんぼがえり等が実装する。
+// かそく等のターン終了時の処理は対象外（ターン終了フェーズで扱う）。
 type PostMoveHandler interface {
-	TurnEnd(ctx PostMoveContext) Result
+	AfterMove(ctx PostMoveContext) Result
 }
 
 // OnHitHandler は被ダメージ時に発動するハンドラーのインターフェース。
