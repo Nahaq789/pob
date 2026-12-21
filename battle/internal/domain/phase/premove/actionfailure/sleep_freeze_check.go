@@ -24,18 +24,19 @@ func (s *SleepFreezeCheck) Step(ctx *phase.PreMoveContext) phase.StepResult {
 		switch main.Condition() {
 		case status.Sleep:
 			activeP.DecrementMainStatusCount()
-			m, ok := main.IsSleep(activeP.Name())
+			// main は減らす前の値のままなので、減らした後の値で判定する
+			m, ok := main.DecrementCount().IsSleep(activeP.Name())
 			ms = append(ms, m)
 			if ok {
 				return phase.StepResult{Messages: ms, Stop: true}
 			}
 		case status.Freeze:
-			activeP.DecrementMainStatusCount()
-			m, ok := main.IsFreeze(activeP.Name())
+			m, ok := main.CheckFreeze(activeP.Name())
 			ms = append(ms, m)
 			if ok {
 				return phase.StepResult{Messages: ms, Stop: true}
 			}
+			activeP.ClearMainStatus()
 		}
 	}
 	return phase.StepResult{Messages: ms}

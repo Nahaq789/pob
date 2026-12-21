@@ -21,10 +21,12 @@ func NewMainStatus(c Condition) (MainStatus, error) {
 	}, nil
 }
 
+// NewSleep はねむり状態を生成する。行動前にカウントを1減らし、0 になったターンに目覚めて行動できる。
+// そのため動けないのは count-1 ターン（1〜3 ターン）になる。
 func NewSleep(c vo.Count) (MainStatus, error) {
 	v := c.Value()
-	if v != 2 && v != 3 {
-		return MainStatus{}, fmt.Errorf("sleep count must be 2 or 3, got %d", v)
+	if v < 2 || v > 4 {
+		return MainStatus{}, fmt.Errorf("sleep count must be between 2 and 4, got %d", v)
 	}
 	return MainStatus{
 		condition: Sleep,
@@ -79,11 +81,13 @@ func (m MainStatus) IsSleep(name string) (string, bool) {
 	return fmt.Sprintf("%sは目覚めた", name), false
 }
 
-func (m MainStatus) IsFreeze(name string) (string, bool) {
-	if m.condition == Freeze && !m.Count().IsEmpty() {
-		return fmt.Sprintf("%sはこおって動くことができない", name), true
+// CheckFreeze はこおりで動けないかを判定する。1/5 の確率で溶けて false を返す。
+// 溶けた場合の状態の解除は呼び出し側で行う。
+func (m MainStatus) CheckFreeze(name string) (string, bool) {
+	if rand.Intn(5) == 0 {
+		return fmt.Sprintf("%sのこおりが溶けた", name), false
 	}
-	return fmt.Sprintf("%sのこおりが溶けた", name), false
+	return fmt.Sprintf("%sはこおって動くことができない", name), true
 }
 
 func (m MainStatus) IsParalysis() bool {

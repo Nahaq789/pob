@@ -156,39 +156,87 @@ func TestPreMoveHandle_Sleep(t *testing.T) {
 	})
 }
 
+// 行動前にカウントを減らすため、count=n では n-1 ターン動けず、n ターン目に目覚めて行動する。
+func TestPreMoveHandle_SleepTurns(t *testing.T) {
+	tests := []struct {
+		name       string
+		count      int
+		sleepTurns int
+	}{
+		{"count=2: 1ターン動けず2ターン目に目覚める", 2, 1},
+		{"count=3: 2ターン動けず3ターン目に目覚める", 3, 2},
+		{"count=4: 3ターン動けず4ターン目に目覚める", 4, 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ms, err := status.NewSleep(vo.NewCount(tt.count))
+			if err != nil {
+				t.Fatal(err)
+			}
+			actor := newPreMovePokemon("カビゴン", status.NewStatusWith(&ms, nil), 1)
+			b, actorId := newPreMoveBattle(actor)
+			h := newPreMoveHandler()
+
+			for turn := 1; turn <= tt.sleepTurns; turn++ {
+				result := h.Handle(phase.NewPreMoveContext(actorId, 1, b))
+				if result.NextPhase != phase.PhaseEnd {
+					t.Fatalf("turn %d: expected PhaseEnd, got %v", turn, result.NextPhase)
+				}
+			}
+
+			result := h.Handle(phase.NewPreMoveContext(actorId, 1, b))
+			if result.NextPhase != phase.PhaseMoveResolve {
+				t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
+			}
+			if !containsMsg(result.Messages, "目覚めた") {
+				t.Errorf("expected wake message, got %v", result.Messages)
+			}
+			if actor.Status().Main() != nil {
+				t.Errorf("expected status cleared, got %v", actor.Status().Main())
+			}
+		})
+	}
+}
+
 // ── 3. こおり ─────────────────────────────────────────────────────────────────
 
-// NewMainStatus(Freeze) は count=0 で生成されるため IsFrozen が即時 false を返し、解凍扱いとなる。
 func TestPreMoveHandle_Freeze(t *testing.T) {
-	t.Run("解凍: PhaseMoveResolve に進む", func(t *testing.T) {
-		ms, err := status.NewMainStatus(status.Freeze)
-		if err != nil {
-			t.Fatal(err)
+	t.Run("動けない場合と溶ける場合の両方が発生し、それぞれの結果が正しい", func(t *testing.T) {
+		gotFrozen, gotThaw := false, false
+		for range 300 {
+			ms, err := status.NewMainStatus(status.Freeze)
+			if err != nil {
+				t.Fatal(err)
+			}
+			actor := newPreMovePokemon("ラプラス", status.NewStatusWith(&ms, nil), 1)
+			b, actorId := newPreMoveBattle(actor)
+
+			result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
+
+			switch result.NextPhase {
+			case phase.PhaseEnd:
+				gotFrozen = true
+				if !containsMsg(result.Messages, "こおって動くことができない") {
+					t.Fatalf("expected frozen message, got %v", result.Messages)
+				}
+				if actor.Status().Main() == nil {
+					t.Fatal("expected freeze to remain, got nil")
+				}
+			case phase.PhaseMoveResolve:
+				gotThaw = true
+				if !containsMsg(result.Messages, "こおりが溶けた") {
+					t.Fatalf("expected thaw message, got %v", result.Messages)
+				}
+				if actor.Status().Main() != nil {
+					t.Fatalf("expected status cleared, got %v", actor.Status().Main())
+				}
+			}
 		}
-		st := status.NewStatusWith(&ms, nil)
-		actor := newPreMovePokemon("ラプラス", st, 1)
-		b, actorId := newPreMoveBattle(actor)
-
-		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
-
-		if result.NextPhase != phase.PhaseMoveResolve {
-			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
+		if !gotFrozen {
+			t.Error("300試行で行動不能（PhaseEnd）が一度も発生しなかった")
 		}
-	})
-
-	t.Run("解凍: 解凍メッセージあり", func(t *testing.T) {
-		ms, err := status.NewMainStatus(status.Freeze)
-		if err != nil {
-			t.Fatal(err)
-		}
-		st := status.NewStatusWith(&ms, nil)
-		actor := newPreMovePokemon("ラプラス", st, 1)
-		b, actorId := newPreMoveBattle(actor)
-
-		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
-
-		if !containsMsg(result.Messages, "こおりが溶けた") {
-			t.Errorf("expected thaw message, got %v", result.Messages)
+		if !gotThaw {
+			t.Error("300試行で解凍（PhaseMoveResolve）が一度も発生しなかった")
 		}
 	})
 }

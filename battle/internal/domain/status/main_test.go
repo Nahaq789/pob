@@ -70,9 +70,10 @@ func TestNewSleep(t *testing.T) {
 	}{
 		{"count=2: 生成成功", 2, false},
 		{"count=3: 生成成功", 3, false},
+		{"count=4: 生成成功", 4, false},
 		{"count=0: エラー", 0, true},
 		{"count=1: エラー", 1, true},
-		{"count=4: エラー", 4, true},
+		{"count=5: エラー", 5, true},
 		{"count=-1: エラー", -1, true},
 	}
 	for _, tt := range tests {
@@ -249,42 +250,43 @@ func TestMainStatus_IsSleep(t *testing.T) {
 	})
 }
 
-func TestMainStatus_IsFreeze(t *testing.T) {
-	// NewMainStatus(Freeze) は count=0 で生成されるため IsFreeze が即時 false を返し、解凍扱いとなる。
-	t.Run("NewMainStatus(Freeze): frozen=false", func(t *testing.T) {
-		_, ok := newMainTestStatus(t, status.Freeze).IsFreeze("ピカチュウ")
-		if ok {
-			t.Error("expected frozen=false")
+func TestMainStatus_CheckFreeze(t *testing.T) {
+	t.Run("動けない: こおりメッセージ、溶けた: 解凍メッセージ", func(t *testing.T) {
+		gotFrozen, gotThaw := false, false
+		m := newMainTestStatus(t, status.Freeze)
+		for range 300 {
+			msg, frozen := m.CheckFreeze("ピカチュウ")
+			want := "ピカチュウのこおりが溶けた"
+			if frozen {
+				gotFrozen = true
+				want = "ピカチュウはこおって動くことができない"
+			} else {
+				gotThaw = true
+			}
+			if msg != want {
+				t.Fatalf("expected %q, got %q", want, msg)
+			}
+		}
+		if !gotFrozen {
+			t.Error("300試行で動けない判定が一度も発生しなかった")
+		}
+		if !gotThaw {
+			t.Error("300試行で解凍が一度も発生しなかった")
 		}
 	})
 
-	t.Run("NewMainStatus(Freeze): こおりが溶けたメッセージ", func(t *testing.T) {
-		msg, _ := newMainTestStatus(t, status.Freeze).IsFreeze("ピカチュウ")
-		if !strings.Contains(msg, "ピカチュウ") || !strings.Contains(msg, "こおりが溶けた") {
-			t.Errorf("expected thaw message, got: %v", msg)
+	t.Run("解凍率がおよそ 1/5 である", func(t *testing.T) {
+		const trials = 3000
+		thaws := 0
+		m := newMainTestStatus(t, status.Freeze)
+		for range trials {
+			if _, frozen := m.CheckFreeze("ピカチュウ"); !frozen {
+				thaws++
+			}
 		}
-	})
-
-	t.Run("こおり以外 count>0: frozen=false", func(t *testing.T) {
-		_, ok := newMainTestSleep(t, 2).IsFreeze("ピカチュウ")
-		if ok {
-			t.Error("expected frozen=false")
-		}
-	})
-
-	t.Run("こおり count>0: frozen=true", func(t *testing.T) {
-		m := newMainTestStatus(t, status.Freeze).IncrementCount()
-		_, ok := m.IsFreeze("ピカチュウ")
-		if !ok {
-			t.Error("expected frozen=true")
-		}
-	})
-
-	t.Run("こおり count>0: こおって動けないメッセージ", func(t *testing.T) {
-		m := newMainTestStatus(t, status.Freeze).IncrementCount()
-		msg, _ := m.IsFreeze("ピカチュウ")
-		if !strings.Contains(msg, "こおって動くことができない") {
-			t.Errorf("expected frozen message, got: %v", msg)
+		rate := float64(thaws) / trials
+		if rate < 0.15 || rate > 0.25 {
+			t.Errorf("unexpected thaw rate: %.2f (expected ~0.20)", rate)
 		}
 	})
 }

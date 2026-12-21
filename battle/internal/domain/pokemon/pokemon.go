@@ -274,6 +274,11 @@ func (p *Pokemon) DecrementMainStatusCount() {
 	p.status.ForceSetMainStatus(&nm)
 }
 
+// ClearMainStatus はメインの状態異常を解除する。
+func (p *Pokemon) ClearMainStatus() {
+	p.status.ForceSetMainStatus(nil)
+}
+
 // HasType はポケモンが指定タイプを持つかを返す。
 // ptype.None は常に false を返す（タイプなしの技はタイプ一致にならず、単タイプの [1] とも一致させないため）。
 func (p *Pokemon) HasType(t ptype.Type) bool {
