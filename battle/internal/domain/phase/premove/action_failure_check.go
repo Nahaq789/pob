@@ -23,6 +23,7 @@ func NewActionFailureCheck() *ActionFailureCheck {
 			actionfailure.NewTruantCheck(),
 			actionfailure.NewFocusPunchFailure(),
 			actionfailure.NewFlinchFailure(),
+			actionfailure.NewMoveDisableFailure(),
 		},
 	}
 }
