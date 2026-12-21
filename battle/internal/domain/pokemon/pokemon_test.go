@@ -1,6 +1,7 @@
 package pokemon_test
 
 import (
+	"slices"
 	"testing"
 
 	"pob/battle/internal/domain/ability"
@@ -8,9 +9,12 @@ import (
 	"pob/battle/internal/domain/move"
 	"pob/battle/internal/domain/nature"
 	"pob/battle/internal/domain/pokemon"
+	"pob/battle/internal/domain/pp"
 	"pob/battle/internal/domain/ptype"
 	"pob/battle/internal/domain/rank"
 	"pob/battle/internal/domain/status"
+	"pob/battle/internal/domain/status/other/rule"
+	"pob/battle/internal/domain/vo"
 )
 
 func newCritTestPokemon() *pokemon.Pokemon {
@@ -214,6 +218,59 @@ func TestPokemon_CritStat(t *testing.T) {
 			}
 			if got := tt.stat(p); got != tt.want {
 				t.Errorf("expected %d, got %d", tt.want, got)
+			}
+		})
+	}
+}
+
+// newSelectableTestPokemon は技 ID が 1 から始まり、現在 PP が pps の順に並ぶポケモンを返す。
+func newSelectableTestPokemon(pps []int, others ...status.OtherStatus) *pokemon.Pokemon {
+	a := ability.NewAbility(0, "")
+	var moves [4]*move.Move
+	for i, c := range pps {
+		m := move.NewMove(i+1, pp.NewPP(vo.NewCount(c), 10), 0, 0, 0, move.DamageClassStatus, ptype.Normal)
+		moves[i] = &m
+	}
+	return pokemon.NewPokemon(
+		1, "テスト", 0, "",
+		[2]ptype.Type{ptype.Normal, ptype.None},
+		pokemon.BaseStats{},
+		pokemon.RealStats{Speed: 100},
+		nature.Nature{},
+		&a,
+		moves,
+		hp.NewHP(100),
+		rank.NewRank(),
+		status.NewStatusWith(nil, others),
+		nil, nil,
+		false,
+	)
+}
+
+func TestPokemon_SelectableMoveIds(t *testing.T) {
+	struggle := []int{move.StruggleId}
+	tests := []struct {
+		name   string
+		pps    []int
+		others []status.OtherStatus
+		want   []int
+	}{
+		{"制限なし: 全技", []int{10, 10, 10, 10}, nil, []int{1, 2, 3, 4}},
+		{"技が4つ未満: 設定済みの技のみ", []int{10, 10}, nil, []int{1, 2}},
+		{"PP 切れの技あり: その技を除く", []int{10, 0, 10, 10}, nil, []int{1, 3, 4}},
+		{"全技 PP 切れ: わるあがきのみ", []int{0, 0, 0, 0}, nil, struggle},
+		{"かなしばり: 封じられた技を除く", []int{10, 10, 10}, []status.OtherStatus{rule.NewMoveDisabled(4, 2)}, []int{1, 3}},
+		{"かなしばりで残りの技が PP 切れ: わるあがきのみ", []int{0, 10}, []status.OtherStatus{rule.NewMoveDisabled(4, 2)}, struggle},
+		{"アンコール: アンコールされた技のみ", []int{10, 10, 10, 10}, []status.OtherStatus{rule.NewEncore(3)}, []int{3}},
+		{"アンコールされた技が PP 切れ: わるあがきのみ", []int{10, 0}, []status.OtherStatus{rule.NewEncore(2)}, struggle},
+		{"アンコールと別の技のかなしばり: アンコールされた技のみ", []int{10, 10, 10}, []status.OtherStatus{rule.NewEncore(1), rule.NewMoveDisabled(4, 2)}, []int{1}},
+		{"アンコールされた技がかなしばり: わるあがきのみ", []int{10, 10, 10}, []status.OtherStatus{rule.NewEncore(1), rule.NewMoveDisabled(4, 1)}, struggle},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := newSelectableTestPokemon(tt.pps, tt.others...).SelectableMoveIds()
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("expected %v, got %v", tt.want, got)
 			}
 		})
 	}

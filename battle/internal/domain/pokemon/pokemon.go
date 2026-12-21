@@ -10,6 +10,7 @@ import (
 	"pob/battle/internal/domain/ptype"
 	"pob/battle/internal/domain/rank"
 	"pob/battle/internal/domain/status"
+	"pob/battle/internal/domain/status/other"
 )
 
 type PokemonId int
@@ -292,4 +293,34 @@ func (p *Pokemon) ChangeRank(k rank.Kind, stage int) (RankChange, error) {
 	}
 	p.rank = nr
 	return RankChange{Kind: k, Delta: delta, Message: msg}, nil
+}
+
+// SelectableMoveIds は選択可能な技 ID を返す。
+// PP 切れの技と、状態変化（かなしばり・アンコール等）で選べない技を除く。
+func (p *Pokemon) SelectableMoveIds() []int {
+	var ids []int
+	for _, m := range p.moves {
+		if m == nil || m.PP().IsEmpty() || !p.allowsMove(m.Id()) {
+			continue
+		}
+		ids = append(ids, m.Id())
+	}
+	if len(ids) == 0 {
+		// 使用可能な技が存在しない場合、わるあがきを返す
+		return []int{move.StruggleId}
+	}
+	return ids
+}
+
+// allowsMove は状態変化がその技の選択を許すかを返す。
+func (p *Pokemon) allowsMove(moveId int) bool {
+	for _, o := range p.status.Others() {
+		if b, ok := o.(other.MoveBlocker); ok && b.BlocksMoveId(moveId) {
+			return false
+		}
+		if f, ok := o.(other.MoveForcer); ok && f.ForcesMoveId() != moveId {
+			return false
+		}
+	}
+	return true
 }
