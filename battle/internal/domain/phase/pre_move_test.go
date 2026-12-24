@@ -322,7 +322,8 @@ func TestPreMoveHandle_Flinch(t *testing.T) {
 // ── 5. アンコール ─────────────────────────────────────────────────────────────
 
 func TestPreMoveHandle_Encore(t *testing.T) {
-	t.Run("アンコール技以外を選択: PhaseEnd", func(t *testing.T) {
+	// 技を選んだあと、同じターンにアンコール（技1）を受けたケース。選んでいた技2はアンコールされた技1に書き換わる。
+	t.Run("アンコール技以外を選択: PhaseMoveResolve に進む", func(t *testing.T) {
 		enc := rule.NewEncore(1)
 		st := status.NewStatusWith(nil, []status.OtherStatus{enc})
 		actor := newPreMovePokemon("ピクシー", st, 1, 2)
@@ -330,12 +331,12 @@ func TestPreMoveHandle_Encore(t *testing.T) {
 
 		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
 
-		if result.NextPhase != phase.PhaseEnd {
-			t.Errorf("expected PhaseEnd, got %v", result.NextPhase)
+		if result.NextPhase != phase.PhaseMoveResolve {
+			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
 		}
 	})
 
-	t.Run("アンコール技以外を選択: アンコールメッセージあり", func(t *testing.T) {
+	t.Run("アンコール技以外を選択: アンコールされた技に書き換わる", func(t *testing.T) {
 		enc := rule.NewEncore(1)
 		st := status.NewStatusWith(nil, []status.OtherStatus{enc})
 		actor := newPreMovePokemon("ピクシー", st, 1, 2)
@@ -343,8 +344,21 @@ func TestPreMoveHandle_Encore(t *testing.T) {
 
 		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
 
-		if !containsMsg(result.Messages, "アンコール") {
-			t.Errorf("expected encore message, got %v", result.Messages)
+		if result.ResolveSpec == nil || result.ResolveSpec.MoveId != 1 {
+			t.Errorf("expected spec with MoveId=1, got %+v", result.ResolveSpec)
+		}
+	})
+
+	t.Run("アンコール技以外を選択: メッセージなし", func(t *testing.T) {
+		enc := rule.NewEncore(1)
+		st := status.NewStatusWith(nil, []status.OtherStatus{enc})
+		actor := newPreMovePokemon("ピクシー", st, 1, 2)
+		b, actorId := newPreMoveBattle(actor)
+
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
+
+		if len(result.Messages) != 0 {
+			t.Errorf("expected no messages, got %v", result.Messages)
 		}
 	})
 
@@ -361,7 +375,7 @@ func TestPreMoveHandle_Encore(t *testing.T) {
 		}
 	})
 
-	t.Run("アンコール技を選択: メッセージなし", func(t *testing.T) {
+	t.Run("アンコール技を選択: 技はそのまま", func(t *testing.T) {
 		enc := rule.NewEncore(1)
 		st := status.NewStatusWith(nil, []status.OtherStatus{enc})
 		actor := newPreMovePokemon("ピクシー", st, 1, 2)
@@ -369,8 +383,32 @@ func TestPreMoveHandle_Encore(t *testing.T) {
 
 		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 1, b))
 
-		if len(result.Messages) != 0 {
-			t.Errorf("expected no messages, got %v", result.Messages)
+		if result.ResolveSpec == nil || result.ResolveSpec.MoveId != 1 {
+			t.Errorf("expected spec with MoveId=1, got %+v", result.ResolveSpec)
+		}
+	})
+
+	t.Run("書き換えた技がかなしばり中: PhaseEnd", func(t *testing.T) {
+		st := status.NewStatusWith(nil, []status.OtherStatus{rule.NewEncore(1), rule.NewMoveDisabled(3, 1)})
+		actor := newPreMovePokemon("ピクシー", st, 1, 2)
+		b, actorId := newPreMoveBattle(actor)
+
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
+
+		if result.NextPhase != phase.PhaseEnd {
+			t.Errorf("expected PhaseEnd, got %v", result.NextPhase)
+		}
+	})
+
+	t.Run("書き換えた技がかなしばり中: かなしばりメッセージあり", func(t *testing.T) {
+		st := status.NewStatusWith(nil, []status.OtherStatus{rule.NewEncore(1), rule.NewMoveDisabled(3, 1)})
+		actor := newPreMovePokemon("ピクシー", st, 1, 2)
+		b, actorId := newPreMoveBattle(actor)
+
+		result := newPreMoveHandler().Handle(phase.NewPreMoveContext(actorId, 2, b))
+
+		if !containsMsg(result.Messages, "かなしばり") {
+			t.Errorf("expected disable message, got %v", result.Messages)
 		}
 	})
 }

@@ -17,7 +17,7 @@ type Flincher interface {
 	Handle(name string) string
 }
 
-// PreMoveChecker はアンコール・かなしばり等の技選択制限を処理するインターフェース。
+// PreMoveChecker は選んだ技が使えるかを行動直前に判定するインターフェース（かなしばり等）。
 type PreMoveChecker interface {
 	Handle(moveId int, others []status.OtherStatus) (string, bool)
 }

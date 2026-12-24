@@ -6,6 +6,7 @@ import (
 
 	"pob/battle/internal/domain/damage"
 	"pob/battle/internal/domain/phase"
+	"pob/battle/internal/domain/status"
 )
 
 // preMoveFakeStep は呼び出しを calls に記録し、固定の結果を返すテスト用の手順。
@@ -32,9 +33,15 @@ func newPreMoveFakeHandler(steps ...phase.PreMoveStep) *phase.PreMovePhaseHandle
 	return phase.NewPreMovePhaseHandler(r)
 }
 
+// newPreMoveFakeContext は Handle が場のポケモンを参照できるよう、バトルを入れたコンテキストを返す。
+func newPreMoveFakeContext() phase.PreMoveContext {
+	b, actorId := newPreMoveBattle(newPreMovePokemon("テスト", status.NewStatus(), 1))
+	return phase.PreMoveContext{Battle: b, ActorId: actorId, MoveId: 1}
+}
+
 func TestPreMovePhaseHandler_Handle(t *testing.T) {
 	t.Run("手順なし: PhaseMoveResolve", func(t *testing.T) {
-		result := newPreMoveFakeHandler().Handle(phase.PreMoveContext{})
+		result := newPreMoveFakeHandler().Handle(newPreMoveFakeContext())
 		if result.NextPhase != phase.PhaseMoveResolve {
 			t.Errorf("expected PhaseMoveResolve, got %v", result.NextPhase)
 		}
@@ -47,7 +54,7 @@ func TestPreMovePhaseHandler_Handle(t *testing.T) {
 			&preMoveFakeStep{name: "b", calls: &calls},
 			&preMoveFakeStep{name: "c", calls: &calls},
 		)
-		h.Handle(phase.PreMoveContext{})
+		h.Handle(newPreMoveFakeContext())
 		if len(calls) != 3 || calls[0] != "a" || calls[1] != "b" || calls[2] != "c" {
 			t.Errorf("expected [a b c], got %v", calls)
 		}
@@ -59,7 +66,7 @@ func TestPreMovePhaseHandler_Handle(t *testing.T) {
 			&preMoveFakeStep{name: "a", calls: &calls, result: phase.StepResult{Messages: []string{"m1"}}},
 			&preMoveFakeStep{name: "b", calls: &calls, result: phase.StepResult{Messages: []string{"m2", "m3"}}},
 		)
-		result := h.Handle(phase.PreMoveContext{})
+		result := h.Handle(newPreMoveFakeContext())
 		if len(result.Messages) != 3 || result.Messages[0] != "m1" || result.Messages[2] != "m3" {
 			t.Errorf("expected [m1 m2 m3], got %v", result.Messages)
 		}
@@ -76,7 +83,7 @@ func TestPreMovePhaseHandler_Handle(t *testing.T) {
 				seen = ctx.Spec
 			}},
 		)
-		result := h.Handle(phase.PreMoveContext{})
+		result := h.Handle(newPreMoveFakeContext())
 		if seen == nil || seen.Power != 90 {
 			t.Errorf("expected later step to see Spec{Power: 90}, got %+v", seen)
 		}
@@ -90,7 +97,7 @@ func TestPreMovePhaseHandler_Handle(t *testing.T) {
 		h := newPreMoveFakeHandler(
 			&preMoveFakeStep{name: "stop", calls: &calls, result: phase.StepResult{Stop: true}},
 		)
-		result := h.Handle(phase.PreMoveContext{})
+		result := h.Handle(newPreMoveFakeContext())
 		if result.NextPhase != phase.PhaseEnd {
 			t.Errorf("expected PhaseEnd, got %v", result.NextPhase)
 		}
@@ -103,7 +110,7 @@ func TestPreMovePhaseHandler_Handle(t *testing.T) {
 			&preMoveFakeStep{name: "stop", calls: &calls, result: phase.StepResult{Stop: true}},
 			&preMoveFakeStep{name: "after", calls: &calls},
 		)
-		h.Handle(phase.PreMoveContext{})
+		h.Handle(newPreMoveFakeContext())
 		if len(calls) != 2 || calls[1] != "stop" {
 			t.Errorf("expected [a stop], got %v", calls)
 		}
@@ -115,7 +122,7 @@ func TestPreMovePhaseHandler_Handle(t *testing.T) {
 			&preMoveFakeStep{name: "a", calls: &calls, result: phase.StepResult{Messages: []string{"m1"}}},
 			&preMoveFakeStep{name: "stop", calls: &calls, result: phase.StepResult{Messages: []string{"m2"}, Stop: true}},
 		)
-		result := h.Handle(phase.PreMoveContext{})
+		result := h.Handle(newPreMoveFakeContext())
 		if len(result.Messages) != 2 || result.Messages[0] != "m1" || result.Messages[1] != "m2" {
 			t.Errorf("expected [m1 m2], got %v", result.Messages)
 		}
@@ -128,7 +135,7 @@ func TestPreMovePhaseHandler_Handle(t *testing.T) {
 			&preMoveFakeStep{name: "err", calls: &calls, result: phase.StepResult{Err: wantErr}},
 			&preMoveFakeStep{name: "after", calls: &calls},
 		)
-		result := h.Handle(phase.PreMoveContext{})
+		result := h.Handle(newPreMoveFakeContext())
 		if !errors.Is(result.Err, wantErr) {
 			t.Errorf("expected %v, got %v", wantErr, result.Err)
 		}

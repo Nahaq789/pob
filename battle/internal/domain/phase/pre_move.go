@@ -13,6 +13,8 @@ func NewPreMovePhaseHandler(r *Registry) *PreMovePhaseHandler {
 // Handle は手順を順に実行する。
 // 打ち切られた場合は PhaseEnd を、全手順を通過した場合は PhaseMoveResolve と ctx.Spec を返す。
 func (pre *PreMovePhaseHandler) Handle(ctx PreMoveContext) Result {
+	activeP := ctx.Battle.PlayerById(ctx.ActorId).Active()
+	ctx.MoveId = activeP.MoveIdToUse(ctx.MoveId)
 	r := RunSteps(&ctx, pre.registry.preMoveSteps)
 	if r.Err != nil {
 		return Result{Messages: r.Messages, Err: r.Err}

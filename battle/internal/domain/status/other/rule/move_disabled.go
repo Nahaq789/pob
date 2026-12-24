@@ -2,16 +2,14 @@ package rule
 
 import (
 	"fmt"
-	"pob/battle/internal/domain/move"
 	"pob/battle/internal/domain/status"
-	statusother "pob/battle/internal/domain/status/other"
 	"pob/battle/internal/domain/vo"
 )
 
 // MoveDisabled はかなしばり状態を管理する。
 // 直前に使用した技を指定ターン数の間使用不能にする状態異常。
 // remaining が 0 になると Resolve が cleared=true を返し、状態が解除される。
-// 封じられた技の選択可否は Handle で判定する。
+// 封じた技は選択時に Pokemon.SelectableMoveIds が BlocksMoveId で除き、選択後に受けた場合は Handle（3-8）で止める。
 type MoveDisabled struct {
 	kind      status.ClearedOverTurns
 	remaining vo.Count
@@ -42,27 +40,11 @@ func (m *MoveDisabled) MoveId() int { return m.moveId }
 
 func (m *MoveDisabled) BlocksMoveId(moveId int) bool { return m.moveId == moveId }
 
-// Handle は技選択時にかなしばりによる使用制限を判定する。
-// 封じた技がアンコールで強制されている場合はわるあがき以外を弾く。
-// それ以外は封じられた技の選択を弾く。
-func (m *MoveDisabled) Handle(selectedMoveId int, others []status.OtherStatus) (string, bool) {
-	if isDisabledMoveForced(others, m.moveId) {
-		if selectedMoveId != move.StruggleId {
-			return "アンコールされた技がかなしばりで出せない", true
-		}
-		return "", false
-	}
+// Handle は selectedMoveId が封じた技なら、メッセージと blocked=true を返す（wiki 技の成功判定 3-8）。
+// アンコールとの組み合わせは、選択時（Pokemon.SelectableMoveIds）と行動時の書き換え（Pokemon.MoveIdToUse）で済んでいるため見ない。
+func (m *MoveDisabled) Handle(selectedMoveId int, _ []status.OtherStatus) (string, bool) {
 	if selectedMoveId == m.moveId {
 		return "かなしばりで技が出せない", true
 	}
 	return "", false
-}
-
-func isDisabledMoveForced(others []status.OtherStatus, moveId int) bool {
-	for _, o := range others {
-		if forcer, ok := o.(statusother.MoveForcer); ok && forcer.ForcesMoveId() == moveId {
-			return true
-		}
-	}
-	return false
 }
