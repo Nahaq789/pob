@@ -275,3 +275,26 @@ func TestPokemon_SelectableMoveIds(t *testing.T) {
 		})
 	}
 }
+
+func TestPokemon_MoveIdToUse(t *testing.T) {
+	tests := []struct {
+		name     string
+		others   []status.OtherStatus
+		selected int
+		want     int
+	}{
+		{"状態変化なし: 選んだ技のまま", nil, 2, 2},
+		{"アンコール中に別の技を選択: アンコールされた技に書き換え", []status.OtherStatus{rule.NewEncore(1)}, 2, 1},
+		{"アンコール中にアンコールされた技を選択: そのまま", []status.OtherStatus{rule.NewEncore(1)}, 1, 1},
+		{"アンコール中にわるあがきを選択: わるあがきのまま", []status.OtherStatus{rule.NewEncore(1)}, move.StruggleId, move.StruggleId},
+		{"かなしばりのみ: 選んだ技のまま", []status.OtherStatus{rule.NewMoveDisabled(4, 2)}, 2, 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := newSelectableTestPokemon([]int{10, 10, 10}, tt.others...).MoveIdToUse(tt.selected)
+			if got != tt.want {
+				t.Errorf("expected %d, got %d", tt.want, got)
+			}
+		})
+	}
+}

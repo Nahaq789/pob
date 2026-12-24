@@ -1,10 +1,11 @@
 package player
 
 import (
-	"errors"
 	"fmt"
+	"pob/battle/internal/domain/apperror"
 	"pob/battle/internal/domain/ground"
 	"pob/battle/internal/domain/pokemon"
+	"slices"
 )
 
 type Player struct {
@@ -80,16 +81,11 @@ func (p *Player) Switch(index int) error {
 	return nil
 }
 
-// ポケモンの技選択
+// SelectMove は場のポケモンの技を選ぶ。選択可能な技（SelectableMoveIds）でなければ ErrMoveNotSelectable を返す。
 func (p *Player) SelectMove(moveId int) error {
 	pokemon := p.Active()
-	// PPの計算チェックとかする
-	move, err := pokemon.MoveById(moveId)
-	if err != nil {
-		return err
-	}
-	if move.PP().IsEmpty() {
-		return errors.New("cannot select this move")
+	if !slices.Contains(pokemon.SelectableMoveIds(), moveId) {
+		return apperror.ErrMoveNotSelectable
 	}
 
 	p.pendingMove = &MoveRequest{PlayerId: p.id, Pokemon: pokemon, MoveId: moveId}

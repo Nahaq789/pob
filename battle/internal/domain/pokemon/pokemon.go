@@ -324,3 +324,18 @@ func (p *Pokemon) allowsMove(moveId int) bool {
 	}
 	return true
 }
+
+// MoveIdToUse は選んだ技 selected の代わりに実際に使う技 ID を返す。
+// 技を選んだあと同じターンにアンコール等を受けた場合は、強制された技に書き換える。
+// わるあがきは強制された技が使えないときに選ぶため、書き換えない。
+func (p *Pokemon) MoveIdToUse(selected int) int {
+	if selected == move.StruggleId {
+		return selected
+	}
+	for _, o := range p.status.Others() {
+		if f, ok := o.(other.MoveForcer); ok {
+			return f.ForcesMoveId()
+		}
+	}
+	return selected
+}
